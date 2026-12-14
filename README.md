@@ -1,0 +1,23 @@
+# Shared project configuration
+
+The [organization profile](profile/README.md) introduces the projects. GitHub uses the community files here as defaults when a project has no copy of its own.
+
+Each project calls [Java CI](.github/workflows/java-ci.yml) from its own push workflow. A caller pins a commit in this repository. After editing the workflow, update the callers and check their runs. Keep repository contents read-only during verification.
+
+## Publishing Java APIs
+
+| Project | Gradle modules |
+| --- | --- |
+| Assembly Engine | `extension-api`, `authoring-api` |
+| Assembly Studio | `studio-api`, `studio-testkit` |
+
+Each API publishes under `org.assemblyengine`. Set the version in its module build file. Change versions deliberately. If a published binary or its dependencies change, use a fresh version.
+
+1. Run `./gradlew publishAllPublicationsToStagingRepository` in the project's Gradle root. Review the jars, dependencies, sources, Javadoc and POM under `build/api-repository`.
+2. Merge the two staging directories into a temporary local Maven repository and run Earthworks with `./gradlew -PapiRepository=/absolute/path/to/repository build fixtureSite`. See its README for the integration runtime.
+3. Push to main and check the build. In the project's Actions tab, run **Publish API** on main for the specific module. Publish a dependency before its consumers. The workflow uses GitHub's job token.
+4. Verify the version in the project's GitHub Packages listing. Update dependent builds and test from an empty Gradle dependency cache.
+
+GitHub Packages requires authentication for Maven downloads. Follow the [Gradle registry guide](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry) and use the Earthworks README for the property names. Do not put access tokens in a repository.
+
+The publication workflow only distributes Java APIs. It does not publish desktop applications, servers or installable extensions.

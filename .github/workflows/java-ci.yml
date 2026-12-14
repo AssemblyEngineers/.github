@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   verify:
@@ -20,6 +21,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Compile Earthworks from published APIs without sibling checkouts
+        if: github.event.repository.name == 'assembly-earthworks'
+        working-directory: assembly-earthworks
+        env:
+          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
+          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew assemble
       - name: Get Engine sources for integration tests
         if: github.event.repository.name == 'assembly-earthworks'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -28,7 +36,7 @@ jobs:
           path: assembly-engine
           fetch-depth: 0
           persist-credentials: false
-      - name: Get the runtime installer and Studio API
+      - name: Get the runtime installer
         if: github.event.repository.name == 'assembly-earthworks'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -38,11 +46,13 @@ jobs:
       - name: Install Engine for Earthworks
         if: github.event.repository.name == 'assembly-earthworks'
         working-directory: assembly-studio
-        run: ./gradlew :app:installEngine :studio-api:jar
+        run: ./gradlew :app:installEngine
       - name: Verify Java sources and run repository checks
         working-directory: ${{ github.event.repository.name }}
         shell: bash
         env:
+          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
+          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
@@ -56,6 +66,9 @@ jobs:
             AssemblyEngineers/assembly-engine) ./gradlew check ;;
             AssemblyEngineers/assembly-studio)
               ./gradlew :test :app:testClasses :app:engineRuntimeTests :studio-api:check :studio-testkit:check
+              ./gradlew -PrealTerrain=absent :app:test --tests '*PendingOperationStoreTest' \
+                --tests '*DesignStateTest' --tests '*OperationFollowThroughTest' --tests '*WorkspaceQuitTest' \
+                --tests '*CompactCommandConfirmationTest' --tests '*TestExtensionContractTest'
               ;;
             AssemblyEngineers/assembly-earthworks) ./gradlew build fixtureSite ;;
             *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;

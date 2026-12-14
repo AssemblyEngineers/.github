@@ -53,17 +53,20 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
           ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+          FORCED: ${{ github.event.forced }}
           BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REPOSITORY" == AssemblyEngineers/assembly-engine ]]; then cd engine; fi
           options=()
           if [[ "$BEFORE" =~ ^[a-f0-9]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
-            options+=("-PqualityBase=$BEFORE")
+            if [[ "$FORCED" != true ]] || git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+              options+=("-PqualityBase=$BEFORE")
+            fi
           fi
           ./gradlew spotlessCheck javaQuality "${options[@]}"
           case "$GITHUB_REPOSITORY" in
-            AssemblyEngineers/assembly-engine) ./gradlew check ;;
+            AssemblyEngineers/assembly-engine) ./gradlew check --continue ;;
             AssemblyEngineers/assembly-studio)
               ./gradlew :test :app:testClasses :app:engineRuntimeTests :studio-api:check :studio-testkit:check
               ./gradlew :app:offlineTest

@@ -28,25 +28,38 @@ jobs:
           ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
           ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew assemble
+      - name: Read the matching Engine and Studio installer revisions
+        if: github.event.repository.name == 'assembly-earthworks'
+        id: runtime
+        working-directory: assembly-earthworks
+        run: |
+          set -euo pipefail
+          jq -er '
+            def revision: select(type == "string" and test("^[0-9a-f]{40}\\z")) // error("Expected a full commit ID");
+            "engine=\(.revision | revision)", "studio=\(.studioInstaller | revision)"
+          ' gradle/engine-runtime.json >> "$GITHUB_OUTPUT"
       - name: Get Engine sources for integration tests
         if: github.event.repository.name == 'assembly-earthworks'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: AssemblyEngineers/assembly-engine
+          ref: ${{ steps.runtime.outputs.engine }}
           path: assembly-engine
-          fetch-depth: 0
           persist-credentials: false
       - name: Get the runtime installer
         if: github.event.repository.name == 'assembly-earthworks'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: AssemblyEngineers/assembly-studio
+          ref: ${{ steps.runtime.outputs.studio }}
           path: assembly-studio
           persist-credentials: false
       - name: Install Engine for Earthworks
         if: github.event.repository.name == 'assembly-earthworks'
         working-directory: assembly-studio
-        run: ./gradlew :app:installEngine
+        run: |
+          test "$(cat tools/engine-runtime/runtime-revision)" = "$(git -C ../assembly-engine rev-parse HEAD)"
+          ./gradlew :app:installEngine
       - name: Verify Java sources and run repository checks
         working-directory: ${{ github.event.repository.name }}
         shell: bash

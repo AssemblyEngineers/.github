@@ -66,9 +66,7 @@ jobs:
             AssemblyEngineers/assembly-engine) ./gradlew check ;;
             AssemblyEngineers/assembly-studio)
               ./gradlew :test :app:testClasses :app:engineRuntimeTests :studio-api:check :studio-testkit:check
-              ./gradlew -PrealTerrain=absent :app:test --tests '*PendingOperationStoreTest' \
-                --tests '*DesignStateTest' --tests '*OperationFollowThroughTest' --tests '*WorkspaceQuitTest' \
-                --tests '*CompactCommandConfirmationTest' --tests '*TestExtensionContractTest'
+              ./gradlew :app:offlineTest
               ;;
             AssemblyEngineers/assembly-earthworks) ./gradlew build fixtureSite ;;
             *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;

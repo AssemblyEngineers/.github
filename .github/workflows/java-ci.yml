@@ -1,0 +1,62 @@
+name: Java CI
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ${{ github.event.repository.name == 'assembly-engine' && 'ubuntu-latest' || 'macos-15' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ${{ github.event.repository.name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Get Engine sources for integration tests
+        if: github.event.repository.name == 'assembly-earthworks'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: AssemblyEngineers/assembly-engine
+          path: assembly-engine
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Get the runtime installer and Studio API
+        if: github.event.repository.name == 'assembly-earthworks'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: AssemblyEngineers/assembly-studio
+          path: assembly-studio
+          persist-credentials: false
+      - name: Install Engine for Earthworks
+        if: github.event.repository.name == 'assembly-earthworks'
+        working-directory: assembly-studio
+        run: ./gradlew :app:installEngine :studio-api:jar
+      - name: Verify Java sources and run repository checks
+        working-directory: ${{ github.event.repository.name }}
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REPOSITORY" == AssemblyEngineers/assembly-engine ]]; then cd engine; fi
+          options=()
+          if [[ "$BEFORE" =~ ^[a-f0-9]{40}$ && "$BEFORE" != 0000000000000000000000000000000000000000 ]]; then
+            options+=("-PqualityBase=$BEFORE")
+          fi
+          ./gradlew spotlessCheck javaQuality "${options[@]}"
+          case "$GITHUB_REPOSITORY" in
+            AssemblyEngineers/assembly-engine) ./gradlew check ;;
+            AssemblyEngineers/assembly-studio)
+              ./gradlew :test :app:testClasses :app:engineRuntimeTests :studio-api:check :studio-testkit:check
+              ;;
+            AssemblyEngineers/assembly-earthworks) ./gradlew build fixtureSite ;;
+            *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;
+          esac

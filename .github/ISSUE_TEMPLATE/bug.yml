@@ -1,0 +1,22 @@
+name: Report a bug
+description: Describe a problem and how to reproduce it.
+body:
+  - type: input
+    id: setup
+    attributes:
+      label: Version, operating system and Java version
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Use a minimal example. Leave out server details, credentials and personal files.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true

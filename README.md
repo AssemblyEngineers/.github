@@ -14,7 +14,7 @@ Each project calls [Java CI](.github/workflows/java-ci.yml) from its own push wo
 Each API publishes under `org.assemblyengine`. Set the version in its module build file. Change versions deliberately. If a published binary or its dependencies change, use a fresh version.
 
 1. Run `./gradlew publishAllPublicationsToStagingRepository` in the project's Gradle root. Review the jars, dependencies, sources, Javadoc and POM under `build/api-repository`.
-2. Merge the two staging directories into a temporary local Maven repository and run Earthworks with `./gradlew -PapiRepository=/absolute/path/to/repository build fixtureSite`. See its README for the integration runtime.
+2. Merge the two staging directories into a temporary local Maven repository. Earthworks also compiles an older formation example against `org.assemblyengine:extension-api:0.5.22`. [Add that version alongside the current APIs](https://github.com/AssemblyEngineers/assembly-earthworks#add-the-compatibility-api-to-a-local-repository) and [select the pinned Engine](https://github.com/AssemblyEngineers/assembly-earthworks#offline-integration-checks). From the Earthworks checkout, run `./gradlew -PapiRepository=/absolute/path/to/repository build fixtureSite`.
 3. Push to main and check the build. In the project's Actions tab, run **Publish API** on main for the specific module. Publish a dependency before its consumers. The workflow uses GitHub's job token.
 4. Verify the version in the project's GitHub Packages listing. Update dependent builds and test from an empty Gradle dependency cache.
 

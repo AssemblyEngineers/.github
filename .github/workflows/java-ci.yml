@@ -20,17 +20,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - name: Compile Earthworks from published APIs without sibling checkouts
-        if: github.event.repository.name == 'assembly-earthworks'
-        working-directory: assembly-earthworks
+      # The two extensions run their checks against the Engine runtime each one pins.
+      - name: Compile the extension from published packages without sibling checkouts
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
+        working-directory: ${{ github.event.repository.name }}
         env:
           ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
           ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
         run: ./gradlew assemble
       - name: Read the matching Engine and Studio installer revisions
-        if: github.event.repository.name == 'assembly-earthworks'
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
         id: runtime
-        working-directory: assembly-earthworks
+        working-directory: ${{ github.event.repository.name }}
         run: |
           set -euo pipefail
           jq -er '
@@ -38,7 +39,7 @@ jobs:
             "engine=\(.revision | revision)", "studio=\(.studioInstaller | revision)"
           ' gradle/engine-runtime.json >> "$GITHUB_OUTPUT"
       - name: Get Engine sources for integration tests
-        if: github.event.repository.name == 'assembly-earthworks'
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: AssemblyEngineers/assembly-engine
@@ -46,15 +47,15 @@ jobs:
           path: assembly-engine
           persist-credentials: false
       - name: Get the runtime installer
-        if: github.event.repository.name == 'assembly-earthworks'
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: AssemblyEngineers/assembly-studio
           ref: ${{ steps.runtime.outputs.studio }}
           path: assembly-studio
           persist-credentials: false
-      - name: Install Engine for Earthworks
-        if: github.event.repository.name == 'assembly-earthworks'
+      - name: Install the pinned Engine
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
         working-directory: assembly-studio
         run: |
           test "$(cat tools/engine-runtime/runtime-revision)" = "$(git -C ../assembly-engine rev-parse HEAD)"
@@ -93,6 +94,8 @@ jobs:
               ./gradlew :test :app:testClasses :app:engineRuntimeTests :studio-api:check :studio-testkit:check
               ./gradlew :app:offlineTest
               ;;
-            AssemblyEngineers/assembly-earthworks) ./gradlew build fixtureSite ;;
+            AssemblyEngineers/assembly-earthworks | AssemblyEngineers/assembly-urban-infrastructure)
+              ./gradlew build fixtureSite
+              ;;
             *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;
           esac

@@ -20,6 +20,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      # Only what Gradle downloaded: the wrapper, plugins and libraries. Task results stay out, so a
+      # green run means that its tests ran. Only main saves, and every other branch reads.
+      - name: Restore downloaded libraries
+        id: libraries
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: libraries-v1-${{ runner.os }}-${{ hashFiles(format('{0}/**/*.gradle*', github.event.repository.name), format('{0}/**/gradle-wrapper.properties', github.event.repository.name), format('{0}/**/*.versions.toml', github.event.repository.name), format('{0}/gradle/engine-runtime.json', github.event.repository.name)) }}
+          restore-keys: libraries-v1-${{ runner.os }}-
       # The two extensions run their checks against the Engine runtime each one pins.
       - name: Compile the extension from published packages without sibling checkouts
         if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
@@ -54,8 +67,16 @@ jobs:
           ref: ${{ steps.runtime.outputs.studio }}
           path: assembly-studio
           persist-credentials: false
-      - name: Install the pinned Engine
+      # Both commits are in the key, so a runtime is only ever used for the pin it was built from.
+      - name: Restore the pinned Engine
         if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
+        id: installed
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.config/assembly-studio/runtimes/${{ steps.runtime.outputs.engine }}
+          key: engine-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.engine }}-${{ steps.runtime.outputs.studio }}
+      - name: Install the pinned Engine
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name) && steps.installed.outputs.cache-hit != 'true'
         working-directory: assembly-studio
         run: |
           test "$(cat tools/engine-runtime/runtime-revision)" = "$(git -C ../assembly-engine rev-parse HEAD)"
@@ -99,3 +120,19 @@ jobs:
               ;;
             *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;
           esac
+      - name: Save downloaded libraries
+        if: github.ref_name == github.event.repository.default_branch && steps.libraries.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: ${{ steps.libraries.outputs.cache-primary-key }}
+      - name: Save the pinned Engine
+        if: github.ref_name == github.event.repository.default_branch && steps.runtime.outputs.engine != '' && steps.installed.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ~/.config/assembly-studio/runtimes/${{ steps.runtime.outputs.engine }}
+          key: ${{ steps.installed.outputs.cache-primary-key }}

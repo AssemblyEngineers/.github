@@ -9,6 +9,12 @@ permissions:
 
 jobs:
   verify:
+    # The Engine's checks take two machines more: one for each of its two longest test tasks.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || '["checks"]') }}
+    name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -81,7 +87,22 @@ jobs:
         run: |
           test "$(cat tools/engine-runtime/runtime-revision)" = "$(git -C ../assembly-engine rev-parse HEAD)"
           ./gradlew :app:installEngine
+      # What `checks` leaves out below is what these two run.
+      - name: Run one long test task of the Engine
+        if: matrix.part != 'checks'
+        working-directory: ${{ github.event.repository.name }}/engine
+        env:
+          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
+          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            cli-conformance) ./gradlew :cli:conformance ;;
+            build-logic) ./gradlew :build-logic:test ;;
+            *) echo "Unknown part $PART" >&2; exit 1 ;;
+          esac
       - name: Verify Java sources and run repository checks
+        if: matrix.part == 'checks'
         working-directory: ${{ github.event.repository.name }}
         shell: bash
         env:
@@ -110,7 +131,7 @@ jobs:
           print(f"Checkstyle covered all {len(expected)} tracked Java files")
           PY
           case "$GITHUB_REPOSITORY" in
-            AssemblyEngineers/assembly-engine) ./gradlew check --continue ;;
+            AssemblyEngineers/assembly-engine) ./gradlew check --continue -x :cli:conformance -x :build-logic:test ;;
             AssemblyEngineers/assembly-studio)
               ./gradlew :test :app:testClasses :app:engineRuntimeTests :studio-api:check :studio-testkit:check
               ./gradlew :app:offlineTest
@@ -121,7 +142,7 @@ jobs:
             *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;
           esac
       - name: Save downloaded libraries
-        if: github.ref_name == github.event.repository.default_branch && steps.libraries.outputs.cache-hit != 'true'
+        if: github.ref_name == github.event.repository.default_branch && matrix.part == 'checks' && steps.libraries.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: |
@@ -131,7 +152,7 @@ jobs:
             !~/.gradle/caches/modules-2/gc.properties
           key: ${{ steps.libraries.outputs.cache-primary-key }}
       - name: Save the pinned Engine
-        if: github.ref_name == github.event.repository.default_branch && steps.runtime.outputs.engine != '' && steps.installed.outputs.cache-hit != 'true'
+        if: github.ref_name == github.event.repository.default_branch && matrix.part == 'checks' && steps.runtime.outputs.engine != '' && steps.installed.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.config/assembly-studio/runtimes/${{ steps.runtime.outputs.engine }}

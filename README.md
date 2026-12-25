@@ -4,6 +4,8 @@ The [organization profile](profile/README.md) introduces the projects. GitHub us
 
 Each project calls [Java CI](.github/workflows/java-ci.yml) from its own push workflow. A caller pins a commit in this repository. After editing the workflow, update the callers and check their runs. Keep repository contents read-only during verification.
 
+The Engine's checks run on three machines at once. `checks` leaves out the two longest test tasks, and each of the other two runs one of them. A task that `checks` leaves out has to be one that another part runs.
+
 Java CI keeps two caches: what Gradle downloaded, and the Engine runtime that the extensions pin. Only a run on main saves them, and other branches read them. Task results are not kept, so a green run means that its tests ran. To start both afresh, raise the version in their keys.
 
 ## Publishing Java APIs

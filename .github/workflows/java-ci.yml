@@ -9,11 +9,12 @@ permissions:
 
 jobs:
   verify:
-    # The Engine's checks take two machines more: one for each of its two longest test tasks.
+    # The longest checks run on machines of their own: two test tasks of the Engine, and the two
+    # halves of an extension's `planTest`.
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || '["checks"]') }}
+        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name) && '["checks", "plan-1", "plan-2"]' || '["checks"]') }}
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -41,7 +42,7 @@ jobs:
           restore-keys: libraries-v1-${{ runner.os }}-
       # The two extensions run their checks against the Engine runtime each one pins.
       - name: Compile the extension from published packages without sibling checkouts
-        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
+        if: matrix.part == 'checks' && contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
         working-directory: ${{ github.event.repository.name }}
         env:
           ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
@@ -87,18 +88,20 @@ jobs:
         run: |
           test "$(cat tools/engine-runtime/runtime-revision)" = "$(git -C ../assembly-engine rev-parse HEAD)"
           ./gradlew :app:installEngine
-      # What `checks` leaves out below is what these two run.
-      - name: Run one long test task of the Engine
+      # Each task that `checks` leaves out below runs here, on one of the other machines.
+      - name: Run one of the longest checks
         if: matrix.part != 'checks'
-        working-directory: ${{ github.event.repository.name }}/engine
+        working-directory: ${{ github.event.repository.name }}
         env:
           ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
           ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
           PART: ${{ matrix.part }}
         run: |
           case "$PART" in
-            cli-conformance) ./gradlew :cli:conformance ;;
-            build-logic) ./gradlew :build-logic:test ;;
+            cli-conformance) cd engine && ./gradlew :cli:conformance ;;
+            build-logic) cd engine && ./gradlew :build-logic:test ;;
+            plan-1) ./gradlew planTest -PplanPart=1/2 ;;
+            plan-2) ./gradlew planTest -PplanPart=2/2 ;;
             *) echo "Unknown part $PART" >&2; exit 1 ;;
           esac
       - name: Verify Java sources and run repository checks
@@ -137,7 +140,7 @@ jobs:
               ./gradlew :app:offlineTest
               ;;
             AssemblyEngineers/assembly-earthworks | AssemblyEngineers/assembly-urban-infrastructure)
-              ./gradlew build fixtureSite
+              ./gradlew build fixtureSite -x planTest
               ;;
             *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;
           esac

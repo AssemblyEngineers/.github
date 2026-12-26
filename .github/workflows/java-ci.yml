@@ -40,16 +40,9 @@ jobs:
             !~/.gradle/caches/modules-2/gc.properties
           key: libraries-v1-${{ runner.os }}-${{ hashFiles(format('{0}/**/*.gradle*', github.event.repository.name), format('{0}/**/gradle-wrapper.properties', github.event.repository.name), format('{0}/**/*.versions.toml', github.event.repository.name), format('{0}/gradle/engine-runtime.json', github.event.repository.name)) }}
           restore-keys: libraries-v1-${{ runner.os }}-
-      # The two extensions run their checks against the Engine runtime each one pins.
-      - name: Compile the extension from published packages without sibling checkouts
-        if: matrix.part == 'checks' && contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
-        working-directory: ${{ github.event.repository.name }}
-        env:
-          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
-          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
-        run: ./gradlew assemble
+      # Each extension runs its checks against the Engine runtime that it pins.
       - name: Read the matching Engine and Studio installer revisions
-        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure", "assembly-roadways"]'), github.event.repository.name)
         id: runtime
         working-directory: ${{ github.event.repository.name }}
         run: |
@@ -58,8 +51,40 @@ jobs:
             def revision: select(type == "string" and test("^[0-9a-f]{40}\\z")) // error("Expected a full commit ID");
             "engine=\(.revision | revision)", "studio=\(.studioInstaller | revision)"
           ' gradle/engine-runtime.json >> "$GITHUB_OUTPUT"
+          # A full commit ID names Infrastructure's source. A version names its published package.
+          jq -r '
+            .urbanInfrastructure // empty | select(test("^[0-9a-f]{40}\\z"))
+            | "infrastructure=\(.)", "infrastructure-version=0.0.0-\(.[0:8])"
+          ' gradle/engine-runtime.json >> "$GITHUB_OUTPUT"
+      # Until Infrastructure publishes a package, Roadways compiles against one staged from its pin.
+      - name: Get the pinned Urban Infrastructure
+        if: github.event.repository.name == 'assembly-roadways' && steps.runtime.outputs.infrastructure != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: AssemblyEngineers/assembly-urban-infrastructure
+          ref: ${{ steps.runtime.outputs.infrastructure }}
+          path: staged/urban-infrastructure
+          persist-credentials: false
+      - name: Stage the pinned Urban Infrastructure
+        if: github.event.repository.name == 'assembly-roadways' && steps.runtime.outputs.infrastructure != ''
+        working-directory: staged/urban-infrastructure
+        env:
+          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
+          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.runtime.outputs.infrastructure-version }}
+        run: |
+          set -euo pipefail
+          ./gradlew publishAllPublicationsToStagingRepository -Pversion="$VERSION"
+          echo "ORG_GRADLE_PROJECT_urbanInfrastructureRepository=$PWD/build/api-repository" >> "$GITHUB_ENV"
+      - name: Compile the extension from published packages without sibling checkouts
+        if: matrix.part == 'checks' && contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure", "assembly-roadways"]'), github.event.repository.name)
+        working-directory: ${{ github.event.repository.name }}
+        env:
+          ORG_GRADLE_PROJECT_githubPackagesUsername: ${{ github.actor }}
+          ORG_GRADLE_PROJECT_githubPackagesPassword: ${{ secrets.GITHUB_TOKEN }}
+        run: ./gradlew assemble
       - name: Get Engine sources for integration tests
-        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure", "assembly-roadways"]'), github.event.repository.name)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: AssemblyEngineers/assembly-engine
@@ -67,7 +92,7 @@ jobs:
           path: assembly-engine
           persist-credentials: false
       - name: Get the runtime installer
-        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure", "assembly-roadways"]'), github.event.repository.name)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: AssemblyEngineers/assembly-studio
@@ -76,14 +101,14 @@ jobs:
           persist-credentials: false
       # Both commits are in the key, so a runtime is only ever used for the pin it was built from.
       - name: Restore the pinned Engine
-        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name)
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure", "assembly-roadways"]'), github.event.repository.name)
         id: installed
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ~/.config/assembly-studio/runtimes/${{ steps.runtime.outputs.engine }}
           key: engine-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.runtime.outputs.engine }}-${{ steps.runtime.outputs.studio }}
       - name: Install the pinned Engine
-        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name) && steps.installed.outputs.cache-hit != 'true'
+        if: contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure", "assembly-roadways"]'), github.event.repository.name) && steps.installed.outputs.cache-hit != 'true'
         working-directory: assembly-studio
         run: |
           test "$(cat tools/engine-runtime/runtime-revision)" = "$(git -C ../assembly-engine rev-parse HEAD)"
@@ -142,6 +167,7 @@ jobs:
             AssemblyEngineers/assembly-earthworks | AssemblyEngineers/assembly-urban-infrastructure)
               ./gradlew build fixtureSite -x planTest
               ;;
+            AssemblyEngineers/assembly-roadways) ./gradlew build ;;
             *) echo "Unknown project $GITHUB_REPOSITORY" >&2; exit 1 ;;
           esac
       - name: Save downloaded libraries

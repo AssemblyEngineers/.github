@@ -10,11 +10,11 @@ permissions:
 jobs:
   verify:
     # The longest checks run on machines of their own: two test tasks of the Engine, the two
-    # halves of an extension's `planTest`, and the road tests of Roadways.
+    # halves of an extension's `planTest`, and the two halves of Roadways' road tests.
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name) && '["checks", "plan-1", "plan-2"]' || github.event.repository.name == 'assembly-roadways' && '["checks", "roads"]' || '["checks"]') }}
+        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name) && '["checks", "plan-1", "plan-2"]' || github.event.repository.name == 'assembly-roadways' && '["checks", "roads-1", "roads-2"]' || '["checks"]') }}
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
@@ -127,7 +127,8 @@ jobs:
             build-logic) cd engine && ./gradlew :build-logic:test ;;
             plan-1) ./gradlew planTest -PplanPart=1/2 ;;
             plan-2) ./gradlew planTest -PplanPart=2/2 ;;
-            roads) ./gradlew roadTest ;;
+            roads-1) ./gradlew roadTest -ProadPart=1/2 ;;
+            roads-2) ./gradlew roadTest -ProadPart=2/2 ;;
             *) echo "Unknown part $PART" >&2; exit 1 ;;
           esac
       - name: Verify Java sources and run repository checks

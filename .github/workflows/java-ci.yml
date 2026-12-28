@@ -9,8 +9,8 @@ permissions:
 
 jobs:
   verify:
-    # The longest checks run on machines of their own: two test tasks of the Engine, the two
-    # halves of an extension's `planTest`, and the two halves of Roadways' road tests.
+    # The longest checks run on machines of their own: two test tasks of the Engine, the
+    # parts of an extension's `planTest`, and the two halves of Roadways' road tests.
     #
     # A push to main in Roadways runs no road tests. Main there only moves forward to a commit that
     # passed all three parts on its branch, and the road tests share one small machine. The checks
@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || contains(fromJSON('["assembly-earthworks", "assembly-urban-infrastructure"]'), github.event.repository.name) && '["checks", "plan-1", "plan-2"]' || github.event.repository.name == 'assembly-roadways' && !(github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && '["checks", "roads-1", "roads-2"]' || '["checks"]') }}
+        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || github.event.repository.name == 'assembly-urban-infrastructure' && '["checks", "plan-1-of-4", "plan-2-of-4", "plan-3-of-4", "plan-4-of-4"]' || github.event.repository.name == 'assembly-earthworks' && '["checks", "plan-1-of-2", "plan-2-of-2"]' || github.event.repository.name == 'assembly-roadways' && !(github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && '["checks", "roads-1", "roads-2"]' || '["checks"]') }}
     name: ${{ matrix.part }}
     # A repository can name a machine of its own for its road tests in the ROAD_TEST_RUNNER variable.
     # Without the variable they run at GitHub like everything else.
@@ -131,8 +131,7 @@ jobs:
           case "$PART" in
             cli-conformance) cd engine && ./gradlew :cli:conformance ;;
             build-logic) cd engine && ./gradlew :build-logic:test ;;
-            plan-1) ./gradlew planTest -PplanPart=1/2 ;;
-            plan-2) ./gradlew planTest -PplanPart=2/2 ;;
+            plan-?-of-?) ./gradlew planTest -PplanPart="${PART:5:1}/${PART:10:1}" ;;
             roads-1) ./gradlew roadTest -ProadPart=1/2 -ProadWorkers="${ROAD_WORKERS:-2}" ;;
             roads-2) ./gradlew roadTest -ProadPart=2/2 -ProadWorkers="${ROAD_WORKERS:-2}" ;;
             *) echo "Unknown part $PART" >&2; exit 1 ;;

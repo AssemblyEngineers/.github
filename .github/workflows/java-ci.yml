@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || github.event.repository.name == 'assembly-urban-infrastructure' && '["checks", "plan-1-of-4", "plan-2-of-4", "plan-3-of-4", "plan-4-of-4"]' || github.event.repository.name == 'assembly-earthworks' && '["checks", "plan-1-of-2", "plan-2-of-2"]' || github.event.repository.name == 'assembly-roadways' && !(github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && '["checks", "roads-1", "roads-2"]' || '["checks"]') }}
+        part: ${{ fromJSON(github.event.repository.name == 'assembly-engine' && '["checks", "cli-conformance", "build-logic"]' || github.event.repository.name == 'assembly-urban-infrastructure' && '["checks", "plan-1-of-5", "plan-2-of-5", "plan-3-of-5", "plan-4-of-5", "plan-5-of-5"]' || github.event.repository.name == 'assembly-earthworks' && '["checks", "plan-1-of-2", "plan-2-of-2"]' || github.event.repository.name == 'assembly-roadways' && !(github.event_name == 'push' && github.ref_name == github.event.repository.default_branch) && '["checks", "roads-1", "roads-2"]' || '["checks"]') }}
     name: ${{ matrix.part }}
     # A repository can name a machine of its own for its road tests in the ROAD_TEST_RUNNER variable.
     # Without the variable they run at GitHub like everything else.

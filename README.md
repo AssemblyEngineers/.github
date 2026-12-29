@@ -6,7 +6,7 @@ Each project calls [Java CI](.github/workflows/java-ci.yml) from its own push wo
 
 The Engine and the extensions are checked on several machines at once. `checks` leaves out the longest test tasks, and the other parts run them. For the Engine those are two halves of `:cli:conformance` and the tests of `build-logic`. For an extension they are the parts of `planTest`, or of `roadTest` in Roadways. A task that `checks` leaves out has to be one that another part runs. A repository has to understand `-PconformancePart`, `-PplanPart` or `-ProadPart` before its pin moves here, or each part runs everything.
 
-Java CI keeps two caches: what Gradle downloaded, and the Engine runtime that the extensions pin. Only a run on main saves them, and other branches read them. Task results are not kept, so a green run means that its tests ran. To start both afresh, raise the version in their keys.
+Java CI keeps two caches: what Gradle downloaded, and the Engine runtime that the extensions pin. Only a run on main saves them, and other branches read them. Task results are not kept, so a green run means that its tests ran. On main two projects rely on an earlier run for their longest tests. Roadways leaves its road tests out there. Infrastructure leaves its plan checks out when they already passed for the same commit, and names that run in the summary. To start both afresh, raise the version in their keys.
 
 ## Publishing Java APIs
 

@@ -14,7 +14,7 @@ change, then build it. If you don't like the result, roll it back.
   </tr>
   <tr>
     <td width="290"><a href="https://github.com/AssemblyEngineers/assembly-studio"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AssemblyEngineers/.github/main/profile/images/assembly-studio-dark.svg"><img src="https://raw.githubusercontent.com/AssemblyEngineers/.github/main/profile/images/assembly-studio-light.svg" alt="Assembly Studio" height="44"></picture></a></td>
-    <td>The Mac app. Design files beside a 3D view of the terrain, with a sample that needs no server.</td>
+    <td>The app for Macs with Apple silicon. Design files beside a 3D view of the terrain, with a sample that needs no server.</td>
   </tr>
 </table>
 

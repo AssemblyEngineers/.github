@@ -23,7 +23,7 @@ change, then build it. If you don't like the result, roll it back.
 <table>
   <tr>
     <td width="290"><a href="https://github.com/AssemblyEngineers/assembly-earthworks"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AssemblyEngineers/.github/main/profile/images/earthworks-dark.svg"><img src="https://raw.githubusercontent.com/AssemblyEngineers/.github/main/profile/images/earthworks-light.svg" alt="Earthworks" height="44"></picture></a></td>
-    <td>Grades roads and pads into the terrain, and shapes hills, lakes and channels.</td>
+    <td>Grades pads into the terrain, and shapes hills, lakes and channels.</td>
   </tr>
   <tr>
     <td width="290"><a href="https://github.com/AssemblyEngineers/assembly-urban-infrastructure"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/AssemblyEngineers/.github/main/profile/images/urban-infrastructure-dark.svg"><img src="https://raw.githubusercontent.com/AssemblyEngineers/.github/main/profile/images/urban-infrastructure-light.svg" alt="Urban Infrastructure" height="44"></picture></a></td>
